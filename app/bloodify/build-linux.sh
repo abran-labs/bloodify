@@ -17,7 +17,7 @@ rm -rf "$new" "$old"
 mkdir -p "$new/fonts"
 
 echo "Building bloodify.main (release)..."
-blood build --release bloodify.main -o "$new/bloodify"
+bash scripts/build-with-drag.sh "$new/bloodify"
 
 echo "Copying fonts..."
 cp app/bloodify/fonts/*.ttf app/bloodify/fonts/*.txt "$new/fonts/"
