@@ -413,7 +413,12 @@ int32_t bl_alone(void) {
 }
 
 void bl_lights(int32_t on) { (void)on; }
-void bl_drag(int32_t twice) { (void)twice; }
+// Plain blood test builds link against the stock UI without the move hook.
+extern void bl_wayland_drag(uint64_t host) __attribute__((weak));
+void bl_drag(int32_t twice) {
+    uint64_t host = atomic_load(&g_host);
+    if (!twice && host && bl_wayland_drag) bl_wayland_drag(host);
+}
 void bl_fullscreen(void) {
     uint64_t h = atomic_load(&g_host);
     if (h) (void)blood_ui_toggle_fullscreen(h);
