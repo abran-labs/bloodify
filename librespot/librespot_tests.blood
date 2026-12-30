@@ -155,3 +155,10 @@ test "commands from other devices: repeating keeps what isn't named, and a song 
         assert c is .Some(.Play { at_ms, paused: waits, .. }) && waits == paused && at_ms == (if paused { 5000 } else { 7000 })
     }
 }
+
+test "an artist's overview: listeners, and a life without its HTML" {
+    let v = std.json.decode<std.json.Value>("{\"data\":{\"artistUnion\":{\"stats\":{\"monthlyListeners\":7555702},\"profile\":{\"biography\":{\"text\":\"Rock &amp; roll with <a href=\\\"spotify:artist:x\\\">friends</a>.<br><br>It&#39;s loud.\"}},\"headerImage\":{\"data\":{\"sources\":[{\"url\":\"https://small\",\"width\":300},{\"url\":\"https://wide\",\"width\":2660}]}}}}}")?
+    let o = read_overview(v)
+    assert o.listeners == 7_555_702 && o.banner == "https://wide"
+    assert o.bio == "Rock & roll with friends.\nIt's loud."
+}
