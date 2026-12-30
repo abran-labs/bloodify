@@ -79,6 +79,16 @@ pub fn picture_bytes(dir: str, made_up: str, url: str) -> Vec<u8> needs { libres
     let path = "$dir/${name[0..32]}"
     let kept = (try std.sys.Fs.read(path)).ok() ?? []
     if !kept.is_empty() { return kept }
+    // One stalled edge can keep both picture workers busy. Try Spotify's other
+    // CDN for public artwork and keep the original URL as the cache key.
+    if std.os.target() is .Linux && url.starts_with("https://i.scdn.co/image/") && !url.contains("?") {
+        let alternate = url.replace("https://i.scdn.co/", "https://image-cdn-fa.spotifycdn.com/")
+        let req = librespot.Request { url: alternate, timeout_ms: 3000 }
+        if (try librespot.fetch(req, "fetching artwork")).ok() is .Some(pic) && pic.status == 200 && !pic.body.is_empty() {
+            std.sys.Fs.write_atomic(path, pic.body) ?? {}
+            return pic.body
+        }
+    }
     let r = try { librespot.fetch(librespot.Request { url: url.clone() }, "fetching a picture")? } catch { _ => fail NoPicture {} }
     if r.status != 200 || r.body.is_empty() { fail NoPicture {} }
     std.sys.Fs.write_atomic(path, r.body) ?? {}
