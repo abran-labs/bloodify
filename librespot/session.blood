@@ -86,6 +86,8 @@ pub linear struct Session {
     priv asked: Option<Wanted>
     /// Whether the tokens will be needed at once; their first requests, 0 for none.
     priv hurry: bool
+    /// What Spotify was too busy to tell of when it was last asked.
+    priv unsure: Set<Uri>
     priv client_early: u64
     priv login_early: u64
     /// Whether the servers were remembered from the last time, since when, and the question for new ones.
@@ -240,7 +242,7 @@ priv fn session_new(move config: Config, move credential: Credential, move devic
         client_token: .None, access_token: .None,
         app, app_token: .None, app_calm: 0, client_calm: 0, graph_calm: 0, lost_queries: [], opened: [], mosaics: Map.new(), live: Live {},
         key_seq: 0, key_answer: .None, key_sent: 0, key_wait_until: 0, key_refusals: 0, key_given: false, key_code: (0, 0), mail_seq: 0, mail: .None,
-        began, plan_until: 0, first: .None, asked: .None, hurry: false, client_early: 0, login_early: 0, recalled: false, servers_day: 0, look: 0,
+        began, plan_until: 0, first: .None, asked: .None, hurry: false, unsure: Set.new(), client_early: 0, login_early: 0, recalled: false, servers_day: 0, look: 0,
     }
 }
 

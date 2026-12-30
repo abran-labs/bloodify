@@ -12,9 +12,9 @@ pub enum ToScreen {
     Quit
 }
 
-/// The finished picture. `n` counts them.
+/// The finished picture. `n` counts them. One that is `under` the window is there already and has no texture.
 @derive(Copy)
-pub struct Frame { pub texture: u64 = 0, pub n: u64 = 0, pub gpu_ms: f64 = 0.0, pub w: u64 = 0, pub h: u64 = 0 }
+pub struct Frame { pub texture: u64 = 0, pub under: bool = false, pub n: u64 = 0, pub gpu_ms: f64 = 0.0, pub w: u64 = 0, pub h: u64 = 0 }
 
 pub struct Own { pub id: str, pub source: str, pub at: i64 }
 
@@ -118,6 +118,9 @@ priv fn Hand.listen(mut h: Hand, was: Now, t: u64, ring: std.sync.Mutex<Ring>, s
 /// The most that one picture may take of the GPU. Nothing else is drawn meanwhile, on no window: on a screen with 180 frames
 /// a second one of them is 5.5 ms long.
 const BUDGET: f64 = 0.0045
+/// On Windows the screen gets in between (`STRIPS` in `d3d.c`). And a GPU with little to do runs so slowly there that a picture
+/// takes four times as long: with less than this it would never wake up for more pixels.
+const BUDGET_WINDOWS: f64 = 0.009
 /// The inner sizes it steps through, and how much time must be to spare before it takes a larger one.
 const SCALES: [f64; 7] = [1.0, 0.85, 0.7, 0.6, 0.5, 0.4, 0.33]
 const SPARE: f64 = 0.8
@@ -128,7 +131,7 @@ const CRISP_LEAST: u64 = 0
 /// Where the soft ones begin; what the first pictures took says soon whether that was too much.
 const SOFT_FIRST: u64 = 2
 
-pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Channel<News>, now: std.sync.Mutex<Now>, ring: std.sync.Mutex<Ring>, frame: std.sync.Mutex<Frame>, wake: () -> ()) needs { visuals.metal.Mtl, visuals.linux.Gpu, MacAny, std.sys.Clock, std.sys.Fs } {
+pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Channel<News>, now: std.sync.Mutex<Now>, ring: std.sync.Mutex<Ring>, frame: std.sync.Mutex<Frame>, wake: () -> ()) needs { visuals.metal.Mtl, visuals.d3d.Gpu, visuals.linux.Gpu, MacAny, std.sys.Clock, std.sys.Fs } {
     // Read when it is first looked at.
     let owns: Vec<Own> = []
     let tell = false
@@ -163,6 +166,8 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
     // After it had to take fewer pixels it waits before it tries more again, longer each time.
     let more_at: u64 = 0
     let patience: u64 = 4_000_000_000
+    // When what lies under the window goes: not before the window has covered it. 0 for not.
+    let rest_at: u64 = 0
     // Failures in a row.
     let bad: u64 = 0
     let next = started
@@ -181,7 +186,12 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
         let still = quiet_since != 0 && t - quiet_since > 4_000_000_000
         let nap: u64 = if !on || visual.is_empty() && drawn > 0 { 3_600_000_000_000 } else if still || MacAny.visible() == 0 { 200_000_000 } else if next > t { next - t } else { 0 }
         // Own files are looked after while one is on the screen.
-        if on { nap = std.num.min(nap, 500_000_000) }
+        if on { nap = std.num.min(nap, 500_000_000) } else if rest_at != 0 {
+            if t >= rest_at {
+                rest_at = 0
+                stage.rest()
+            } else { nap = rest_at - t }
+        }
         let m = if nap == 0 { std.Result.ok(inbox.try_recv()) } else {
             let r = inbox.recv_timeout(nap)
             if r is .Err(.Closed) { return }
@@ -195,7 +205,6 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
                 .Off => {
                     on = false
                     stage.close()
-                    stage.rest()
                     frame.with { mut f => f = Frame { n: f.n + 1 } }
                     for k in textures { MacAny.texture_free(k) }
                     textures = []
@@ -205,6 +214,7 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
                     visual = []
                     given = []
                     MacAny.give_back()
+                    rest_at = std.sys.Clock.now() + 500_000_000
                 }
                 .On { w, h, look } => {
                     if !read {
@@ -284,7 +294,7 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
             try {
                 if stage.is_empty() { stage.open(visual[0], w, h, 0.05)? } else {
                     // What was drawn so far comes along: Melt paints on it, and would begin in the dark again.
-                    stage.resize(w, h)?
+                    stage.resize(visual[0], w, h)?
                 }
             } catch { NoCanvas { why } => {
                 let _ = news.try_send(.LookTrouble(why))
@@ -294,14 +304,14 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
                 continue
             } }
             let made: [u64; 6] = [0; 6]
-            if MacAny.textures(w, h, mut made) == 0 {
+            if !stage.under() && MacAny.textures(w, h, mut made) == 0 {
                 stage.close()
                 continue
             }
             let old = textures
             textures = [x for x in made]
             // The window may still show the last of them: it has its own hold on it.
-            frame.with { mut f => f = Frame { n: f.n } }
+            frame.with { mut f => f = Frame { n: f.n, under: f.under && stage.under() } }
             for k in old { MacAny.texture_free(k) }
         }
         let step = std.f64.min((t - ticked).to_f64() / 1.0e9, 0.1)
@@ -326,14 +336,19 @@ pub fn screen_on(dir: str, inbox: std.sync.Channel<ToScreen>, news: std.sync.Cha
             drawn += 1
             of_this += 1
             if drawn % 30 == 0 { bad = 0 }
-            let (w, h) = (stage.w, stage.h)
-            frame.with { mut f => f = Frame { texture: k, n: f.n + 1, gpu_ms: took * 1000.0, w, h } }
-            wake()
+            let (w, h, under) = (stage.w, stage.h, stage.under())
+            let known = frame.with { mut f =>
+                let was = f.under
+                f = Frame { texture: k, under, n: f.n + 1, gpu_ms: took * 1000.0, w, h }
+                was
+            }
+            // What lies under it the window needn't take: it only makes room for the first.
+            if !under || !known { wake() }
             // Soon after its start, and now and then: is there time for more pixels, or for fewer only?
             if of_this == 8 || of_this % 45 == 20 {
                 let whole = stage.guess(size.0, size.1)
                 let crisp = visual[0].crisp()
-                let budget = if crisp { CRISP_BUDGET } else { BUDGET }
+                let budget = if std.os.target() is .Windows { BUDGET_WINDOWS } else if crisp { CRISP_BUDGET } else { BUDGET }
                 let least = if crisp { CRISP_LEAST } else { SCALES.len() - 1 }
                 let best = least
                 for i in 0..least { if best == least && whole * SCALES[i] * SCALES[i] < (if i < scale { budget * SPARE } else { budget }) { best = i } }

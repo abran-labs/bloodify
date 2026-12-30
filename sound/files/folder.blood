@@ -28,7 +28,9 @@ pub fn is_sound_name(name: str) -> bool {
     match ending {
         "mp3" | "flac" | "wav" | "wave" => true
         // Linux can't read these yet.
-        "m4a" | "m4b" | "aac" | "aif" | "aiff" | "aifc" | "caf" => !(std.os.target() is .Linux)
+        "m4a" | "m4b" => !(std.os.target() is .Linux)
+        // Nor these, and Windows can't either.
+        "aac" | "aif" | "aiff" | "aifc" | "caf" => std.os.target() is .MacOs
         _ => false
     }
 }

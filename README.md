@@ -11,7 +11,7 @@ It is written in [Blood](https://blood-lang.org), including the Spotify connecti
 ## What you need
 
 - A Mac with Apple silicon (M1 or later) and macOS 15 or later. It does not run on Intel Macs, and has only been tried on macOS 27.
-- Or Linux on x86-64, with Wayland or X11, Vulkan and PipeWire. It has only been tried on Arch with Wayland.
+- Or Linux on x86-64, with Wayland or X11, Vulkan and PipeWire. It has only been tried on Arch.
 - Spotify Premium for Spotify's songs. Songs on your computer play without an account.
 
 ### Some accounts cannot play
@@ -123,6 +123,22 @@ On the Mac you need Xcode and Blood 0.0.23 ([how to install Blood](https://blood
 
     app/bloodify/build.sh          # makes out/Bloodify.app
     app/bloodify/release.sh        # packs it into out/release
+
+### On Windows
+
+You need Windows 11 on an x86-64 processor with AVX2 (nobody has tried Windows 10), Blood 0.0.23, LLVM's `clang` and `lld-link`, and the C++ build tools of Visual Studio.
+
+    powershell -ExecutionPolicy Bypass -File app\bloodify\build.ps1      # makes out\Bloodify\Bloodify.exe
+
+It does what it does on the Mac, with Ctrl for ⌘ and F11 for full screen. Some things differ:
+
+- The sign-in and Soloist's key are in `%LOCALAPPDATA%\Bloodify`, enciphered for your Windows account; so is everything else it keeps.
+- Songs from folders: MP3, AAC and ALAC (`.m4a`), FLAC and WAV; not `.aac`, AIFF and CAF.
+- Soloist needs no permission to be heard. While Bloodify plays its sound, Windows' volume mixer has it at nearly nothing: that is meant so.
+- There is no menu bar, and closing the window ends Bloodify: the music doesn't go on without it.
+- On battery the visualizer is drawn by the graphics chip of the screen it is on, so that a laptop's strong one can sleep.
+
+Measured on a laptop with an i7-12700H and an RTX 3060, in a real window: about 1 % of one core while playing, 5 % with the visualizer at 1904 × 1041, and 92 and 194 MB of memory.
 
 [app/bloodify](app/bloodify/README.md) tells how the app is put together. The parts are packages of their own: [librespot](librespot/README.md) (Spotify), [vorbis](vorbis/README.md) (the decoder), [sound](sound/README.md) (speaker, equalizer, files on the Mac) and [visuals](visuals/README.md).
 

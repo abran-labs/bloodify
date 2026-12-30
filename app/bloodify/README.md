@@ -18,9 +18,9 @@ Five kinds of threads, which talk through channels only:
 
 A change shows at once and is sent after. If Spotify refuses it, it is taken back here too (`model/library.blood`).
 
-`mac/bloodify.m` is what only macOS offers: media keys and Now Playing, the menu bar, choosing a folder, moving the window, textures. `linux/bloodify.c` has the same calls for Linux.
+`mac/bloodify.m` is what only macOS offers: media keys and Now Playing, the menu bar, choosing a folder, moving the window, textures. `win/bloodify.c` has the same calls for Windows, `linux/bloodify.c` for Linux.
 
-`canvas.blood` stands between the visuals' thread and the GPU: Metal on the Mac, WebGPU on Linux. The Mac's window takes each picture as a texture; on Linux it takes them as bytes.
+`canvas.blood` stands between the visuals' thread and the GPU: Metal on the Mac, Direct3D on Windows, WebGPU on Linux. The Mac's window takes each picture as a texture, on Linux it takes them as bytes. On Windows the toolkit would take it only as bytes, so there it goes on a layer of its own right under the window, which leaves the place clear.
 
 ## Where it keeps things
 
@@ -30,9 +30,21 @@ A change shows at once and is sent after. If Spotify refuses it, it is taken bac
 
 ## Tests
 
-    blood test app/bloodify                              the model, the player to the frame, clicks and keys
+    app/bloodify/check.sh          everything, before a release: about five minutes
+    app/bloodify/check.sh mine     and a silent look at the real Spotify, with the sign-in of this Mac
+    app/bloodify/check.sh keep     after a release: its pictures are the ones to compare with
+
+It starts the real app in a window nobody sees, with real clicks and keys, against the pretended Spotify of
+`librespot/fake`, whose answers are slow and come in pieces. It fails when a start, resting, playing or rolling costs more
+than the limits in `realtest/real.blood` (`Run.limits`), when memory or the search's answer do, when a page looks
+different, or when the connection doesn't survive drops, refusals and lost answers.
+
+`blood test` has few small tests, about forty in the whole project, and is to stay like that. A new one is for what
+people would lose something by, or what can't be seen from outside, and best takes another one's place.
+
+By hand:
+
     blood run bloodify.shots.main -- OUT                 pictures of every screen, without a window
-    blood build bloodify.real.main -o out/real            the app in a real window behind the desktop, with real clicks and keys
     blood run bloodify.fake.main -- HOME SCENE MS [PNG]  the whole app without a window or a sound
 
 The last one has a made-up library, or talks to the pretended Spotify of `librespot/fake` (see `pretend/fake.blood`).

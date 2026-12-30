@@ -67,6 +67,12 @@ pub enum Msg {
     /// What is dragged is held at the edge of a list, which rolls on.
     DragRoll
     RightClick { on: Spot, x: f32, y: f32 }
+    /// The menu of the row the keyboard is at, or of what plays.
+    MenuOpen
+    /// A letter pressed in the menu does its line, and is the window's own again a moment after it was let go.
+    MenuKey(Act, u8)
+    StillHeld
+    KeyFree(u64)
     Open(Spot)
     /// Plays a list from its start (or anywhere, when mixed).
     PlayList { uri: str, mixed: bool }
@@ -200,6 +206,7 @@ pub enum Msg {
 @derive(Copy, Eq)
 pub enum Act { Play, PlayNext, InLine, Like, AddTo, Pin, OpenFolder, ArtistNo(u64), Remove, Album, Artist, Radio, CopyLink, Rename, DeleteList, Follow, PlayMixed, Unline, Reveal, Credits }
 
+/// `keys` is what the line shows and, while the menu is open, what does it: a capital letter, that with ⌥, or ⌫.
 pub struct Choice { pub label: str, pub symbol: str = "", pub act: Act, pub keys: str = "", pub line: bool = false, pub grave: bool = false, pub more: bool = false }
 
 pub struct Menu {
@@ -359,6 +366,8 @@ pub struct SoloView {
     pub found: bool = false
     /// Seconds that the person has been at the step with Spotify's app.
     pub waited: u64 = 0
+    /// Whom Soloist said it is signed in as.
+    pub account: str = ""
     /// The song that plays now is Soloist's.
     pub now: bool = false
 }
@@ -430,6 +439,12 @@ pub struct State {
     pub side_small: bool = false
     pub side_wide: f32 = 320.0
     pub right_wide: f32 = 372.0
+    /// How Soloist is called among Spotify's devices.
+    pub device: str = "Bloodify"
+    /// The user name of whoever is signed in.
+    pub user: str = ""
+    /// The song's panel was asked for where it takes the page's place.
+    pub now_alone: bool = false
     /// The edge under the pointer, and the one that is dragged.
     pub edge: u8 = 0
     pub grabbed: u8 = 0
@@ -503,6 +518,9 @@ pub struct State {
     /// The visual of the last time, until the list of them is here.
     pub look_wanted: str = "melt"
     pub menu: Option<Menu> = .None
+    /// The letter pressed in a menu, which may still be held, and how often it was heard.
+    pub held: u8 = 0
+    pub held_n: u64 = 0
     pub dialog: Option<Dialog> = .None
     pub palette: Option<Palette> = .None
     pub adder: Option<Adder> = .None
@@ -539,6 +557,8 @@ pub struct State {
     pub wishes: Vec<Wish> = []
     /// A song that was pressed and may be played next moment.
     pub warm: str = ""
+    /// What comes after the next song, for the player to have ready.
+    pub further: Vec<str> = []
     /// How long the last song took from the click to the first sound, in ms.
     pub took_ms: u64 = 0
     /// How this start went, in ms: signed in, the last song ready, both since the start; then for the first song that was
@@ -596,7 +616,7 @@ pub enum Ask {
 /// What the library's thread answers.
 @derive(bind.Pack)
 pub enum News {
-    SignedIn { name: str }
+    SignedIn { name: str, user: str }
     SignedOut
     SignInFailed(str)
     Offline(bool)
@@ -624,7 +644,7 @@ pub enum News {
     Looks(Vec<LookInfo>)
     LookTrouble(str)
     KeysGiven(bool)
-    Solo { state: SoloState, hears: Hears }
+    Solo { state: SoloState, hears: Hears, account: str }
     SoloKeyBad
     /// The made-up library, whole.
     Pretend

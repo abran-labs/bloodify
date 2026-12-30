@@ -24,7 +24,8 @@ pub fn State.news(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
 
 priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
     match move n {
-        .SignedIn { name } => {
+        .SignedIn { name, user } => {
+            s.user = user
             let of = number_of(name)
             if !s.in_panel && !s.solo.done && s.keys_for != of && s.told_for != of { s.asks.push(.TryKeys) }
             s.who = .In { name }
@@ -69,7 +70,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
                     x.pinned = o.pinned
                     x.played_ms = o.played_ms
                 } } }
-                for o in s.lib.side { if !o.ordered() { side.push(o.clone()) } }
+                for o in s.lib.side { if !o.ordered() { if o.uri == LIKED { side.insert(0, o.clone()) ?? {} } else { side.push(o.clone()) } } }
             }
             s.side_here(side)
         }
@@ -181,7 +182,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
         .KeysGiven(yes) => if s.who is .In { name } {
             if yes { s.keys_for = number_of(name) } else if !s.play.on && !s.solo.done && !s.solo.open && (s.halt is .None) { s.halt = .Some(Halt { refused: .Account, early: true }) }
         }
-        .Solo { state, hears } => s.solo_news(state, hears, mut cmds)
+        .Solo { state, hears, account } => s.solo_news(state, hears, account, mut cmds)
         .SoloKeyBad => {
             s.solo.state = .NeedsKey
             s.solo.bad = "That doesn't look like a key. Copy the whole of it."

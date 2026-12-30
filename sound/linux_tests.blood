@@ -192,3 +192,11 @@ test "linux: MP3 decode, seek, and ID3v2 through Blood FFI" {
         assert same_bits(t_pcm, all)
     }
 }
+
+priv fn same_bits(a: [f32], b: [f32]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() {
+        if a[i].to_bits() != b[i].to_bits() { return false }
+    }
+    true
+}
