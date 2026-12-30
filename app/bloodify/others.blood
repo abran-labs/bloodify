@@ -42,7 +42,7 @@ pub fn Teller.new() -> Teller { Teller { is: (0, false, 0) } }
 pub fn Teller.turn(mut l: Teller, mut s: State, library: std.sync.Channel<ToLibrary>, t: u64) needs { std.sys.Clock } {
     if s.play.on { s.taken = false }
     // Soloist is a device by itself.
-    let name = if s.connect && (s.who is .In { .. }) && !s.in_panel && !s.solo.on && !s.solo.now { "Bloodify" } else { "" }
+    let name = if s.connect && (s.who is .In { .. }) && !s.in_panel && !s.solo.on && !s.solo.now { s.device.clone() } else { "" }
     let volume = if s.muted { 0 } else { std.f32.round(s.volume * 100.0).to_u32() }
     let anew = name != l.here.name || volume != l.here.volume
     l.here.name = name

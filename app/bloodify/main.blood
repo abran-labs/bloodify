@@ -112,13 +112,15 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
         let t1 = fork { provide { sound.Mac } { play_on(quiet, deck, library, told, now, ring) { MacAny.wake() } } }
         // Read first: the session is opened with the song from the last time.
         let s = State.started(d.state)
+        let device = device_name()
+        s.device = device.clone()
         // Asked for before anything else, so that it is the first thing the session does.
         if s.restored() is .Some((uri, ms)) { let _ = deck.try_send(.Prime { uri, ms }) }
         let first = if s.restored() is .Some((uri, _)) { uri } else { "" }
         let t2 = fork { if mode.pretend { pretend_on(library, news) { MacAny.wake() } } else { library_on(mode.config.clone(), first, library, news, deck, { url => if quiet { std.sys.Fs.write_atomic("${d.state}/browse", url) ?? {} } else { MacAny.browse(url) } }) { MacAny.wake() } } }
         let t3 = fork { provide { std.tasks.PoolTasks } { work_on(d.covers, d.made_up, chores, painted, news) { MacAny.wake() } } }
         let t4 = fork { provide { std.tasks.PoolTasks } { work_on(d.covers, d.made_up, chores, painted, news) { MacAny.wake() } } }
-        let t5 = fork { solo_on(quiet, soloist.Config { folder: "${d.state}/soloist", cache: "${d.cache}/soloist", entry: if quiet { "Bloodify Soloist test" } else { "Bloodify Soloist" }, testing: quiet }, solo, news, told, now, ring) { MacAny.wake() } }
+        let t5 = fork { solo_on(quiet, soloist.Config { name: device.clone(), folder: "${d.state}/soloist", cache: "${d.cache}/soloist", entry: if quiet { "Bloodify Soloist test" } else { "Bloodify Soloist" }, testing: quiet }, solo, news, told, now, ring) { MacAny.wake() } }
         let t7 = fork { provide { visuals.metal.Mtl } { screen_on(d.visuals, screen, news, now, ring, frame) { MacAny.wake() } } }
 
         if s.place is .List(u) { let _ = library.try_send(.Ask(.List(u.clone()))) }
@@ -130,7 +132,11 @@ pub fn run_app(move mode: Mode, each: (u64, State) -> bool) -> u8 needs { libres
 
         s.ended(d.state)
         // Nobody waits for the network when the person has said goodbye.
-        if !mode.quiet { MacWindow.leave() }
+        if !mode.quiet {
+            // Soloist's thread ends with us here, before it could take away its copy of the key.
+            std.sys.Fs.remove("${d.state}/soloist/data/credentials/api_key") ?? ()
+            MacWindow.leave()
+        }
         let _ = deck.try_send(.Quit)
         let _ = library.try_send(.Quit)
         let _ = screen.try_send(.Quit)
@@ -572,7 +578,7 @@ priv fn Lines.tell_mac(mut l: Lines, s: State, chores: std.sync.Channel<Chore>, 
 /// The made-up library's thread: it says yes to everything after a moment.
 pub fn pretend_on(inbox: std.sync.Channel<ToLibrary>, news: std.sync.Channel<News>, wake: () -> ()) {
     let s = pretend_state()
-    let _ = news.try_send(.SignedIn { name: "you" })
+    let _ = news.try_send(.SignedIn { name: "you", user: "you" })
     let _ = news.try_send(.Pretend)
     wake()
     let _ = s

@@ -256,7 +256,7 @@ fn cover(mut v: ui.View<Msg>, look: Look, key: str, url: str, name: str, size: f
         }
         return
     }
-    let c = look.covers.get(url, size > 64.0)
+    let c = if size > 260.0 { look.covers.get_large(url, size) } else { look.covers.get(url, size > 64.0) }
     let st = v.style(ui.Style { radius, clip_children: true, bg: .Some(ink(0x1d1617)) })
     v.stack(key, ui.Box { w: px(size), h: px(size), style: st }) { v =>
         v.decorative()

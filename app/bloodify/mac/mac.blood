@@ -60,7 +60,7 @@ pub extern service MacWindow {
     fn leave() = "bl_leave"
 }
 
-/// A step of the volume: 3 dB.
+/// A step of the volume.
 pub const LOUDER: f32 = 0.0545
 
 /// What a number from `next` means; `.None` for one that isn't a message.
